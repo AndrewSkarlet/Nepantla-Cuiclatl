@@ -13,6 +13,7 @@
 #![warn(missing_docs)]
 
 mod fft;
+mod rejilla;
 mod ritmo;
 mod tonalidad;
 
@@ -68,8 +69,7 @@ impl Analizador {
     pub fn agregar(&mut self, mono: &[f32]) {
         self.llevan += mono.len() as u64;
         for trozo in mono.chunks(1 << 15) {
-            self.limpio.clear();
-            self.limpio.extend(trozo.iter().map(|v| if v.is_finite() { v.clamp(-8.0, 8.0) } else { 0.0 }));
+            limpiar(trozo, &mut self.limpio);
             self.pulso.agregar(&self.limpio);
             self.oido.agregar(&self.limpio);
         }
@@ -102,4 +102,80 @@ pub fn notas(mono: &[f32], frecuencia: u32) -> Option<[[f64; 12]; 2]> {
     let mut o = FRECUENCIAS.contains(&frecuencia).then(|| tonalidad::Oido::nuevo(frecuencia))?;
     o.agregar(mono);
     o.notas().map(|n| n.0)
+}
+
+/// Dónde caen los golpes de una canción de tempo constante. En segundos desde la primera muestra que se agregó
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Golpes {
+    /// El primero, de 0 a `cada`
+    pub primero: f64,
+    /// Cuánto hay de un golpe al siguiente
+    pub cada: f64,
+}
+
+impl Golpes {
+    /// Los mismos golpes, en pulsos por minuto. Más exacto que el de [`Analisis`]
+    pub fn bpm(&self) -> f64 {
+        60.0 / self.cada
+    }
+
+    /// Cuándo cae el golpe `n`, contando desde 0
+    pub fn golpe(&self, n: u64) -> f64 {
+        self.primero + n as f64 * self.cada
+    }
+
+    /// Cuánto falta en el segundo `t` para el golpe que sigue: de 0 a `cada`
+    pub fn falta(&self, t: f64) -> f64 {
+        (self.primero - t).rem_euclid(self.cada)
+    }
+}
+
+/// Busca dónde caen los golpes, conforme llega la canción. Va aparte de [`Analizador`] porque solo hace falta para juntar
+/// dos canciones, y pide la canción **entera**: con un trozo, el error crece al alejarse de él
+pub struct BuscaGolpes {
+    ataques: rejilla::Ataques,
+    limpio: Vec<f32>,
+}
+
+impl BuscaGolpes {
+    /// `None` si la frecuencia de muestreo no está en [`FRECUENCIAS`]
+    pub fn nuevo(frecuencia: u32) -> Option<Self> {
+        FRECUENCIAS
+            .contains(&frecuencia)
+            .then(|| Self { ataques: rejilla::Ataques::nuevo(frecuencia), limpio: Vec::new() })
+    }
+
+    /// Igual que [`Analizador::agregar`]
+    pub fn agregar(&mut self, mono: &[f32]) {
+        for trozo in mono.chunks(1 << 15) {
+            limpiar(trozo, &mut self.limpio);
+            self.ataques.agregar(&self.limpio);
+        }
+    }
+
+    /// `bpm`: el detectado, el de la etiqueta o el corregido a mano, con hasta 0,6 % de error. También sirve el doble o la
+    /// mitad. `None` si no hay golpes.
+    ///
+    /// La confianza dice si la canción sigue la rejilla de principio a fin. Con menos de 0,6, mejor preguntar: el tempo se
+    /// mueve, como en una grabación en vivo, o los golpes no se distinguen. Lo que no nota bien es el contratiempo: a veces
+    /// los pone todos medio golpe tarde, y quien la use tiene que poder correrlos.
+    pub fn terminar(self, bpm: f64) -> Option<Dato<Golpes>> {
+        let (primero, cada, confianza) = self.ataques.terminar(BPM.contains(&bpm).then_some(bpm)?)?;
+        Some(Dato { valor: Golpes { primero, cada }, confianza })
+    }
+}
+
+/// Los BPM con que se pueden buscar golpes
+const BPM: std::ops::RangeInclusive<f64> = 20.0..=400.0;
+
+/// Busca de una vez los golpes de una canción en mono, de -1 a 1
+pub fn golpes(mono: &[f32], frecuencia: u32, bpm: f64) -> Option<Dato<Golpes>> {
+    let mut b = BuscaGolpes::nuevo(frecuencia)?;
+    b.agregar(mono);
+    b.terminar(bpm)
+}
+
+fn limpiar(trozo: &[f32], limpio: &mut Vec<f32>) {
+    limpio.clear();
+    limpio.extend(trozo.iter().map(|v| if v.is_finite() { v.clamp(-8.0, 8.0) } else { 0.0 }));
 }

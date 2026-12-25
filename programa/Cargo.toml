@@ -1,7 +1,7 @@
 # Aparte de la biblioteca, para que ella siga sin dependencias
 [package]
 name = "cuiclatl"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Dice el BPM y la tonalidad de una canción o de una carpeta"
 publish = false

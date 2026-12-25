@@ -34,7 +34,9 @@ modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código par
    Karaoke Version; songbpm no: no dice de dónde sale la suya, y en una de las ocho contradice a Karaoke Version. Faltan canciones en mayor.
 2. Nepantla la usará como biblioteca (decisión de Andrew, 25 de diciembre de 2026), para las playlists inteligentes, la cola infinita y una
    consola de DJ. El adaptador está en `motor/src/analisis/cuiclatl.rs`. La fija por hash: aquí no se reescribe el historial.
-   Para la consola faltaría decir **en qué momento** cae cada golpe y cada compás, y no solo cuántos hay. Sin aprobar.
+   Para la consola está `golpes` (0.2.0), un **experimento sin aprobar por Andrew**. Falta oírlo con música de verdad (`cuiclatl --golpes`).
+   Se probó elegir entre el golpe y el contratiempo con una regresión sobre lo que suena en cada cuarto de golpe: no mejoró. Tampoco dice cuál
+   abre el compás.
 3. Decidir el doble o la mitad en lo rápido. Se probó premiar que la caja suene cada dos pulsos, y empeoró.
 4. El programa no lee Opus, APE, WavPack, DSD ni los formatos de Nepantla Codecs.
 5. No se ha probado en un teléfono.

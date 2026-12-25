@@ -7,7 +7,7 @@ Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
 
-Estado: 0.1.1, en desarrollo. Se está conectando a Nepantla, en una rama.
+Estado: 0.2.0, en desarrollo. Se está conectando a Nepantla, en una rama.
 
 ## El programa
 
@@ -27,7 +27,7 @@ GitHub también lo compila para Windows y Linux en cada push: está en los artef
 
 «5A» es su lugar en la rueda Camelot: las canciones con el mismo número, o con el de al lado, suelen sonar bien juntas. `--comparar`
 cuenta cuántas coinciden con sus etiquetas; `--csv` sirve para una hoja de cálculo, y `--entera` analiza toda la canción y no solo los 2
-minutos del centro.
+minutos del centro. `--golpes` escribe en la carpeta donde estás una copia en WAV con un clic en cada golpe, para oír si acierta.
 
 ## La biblioteca
 
@@ -36,6 +36,19 @@ let a = nepantla_cuiclatl::analizar(&muestras_mono, 44_100);
 ```
 
 O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `terminar`. Lo que no se sabe es `None`.
+
+### Los golpes, para juntar dos canciones (experimento)
+
+```rust
+let g = nepantla_cuiclatl::golpes(&cancion_entera, 44_100, bpm)?;
+g.valor.primero; // segundo del primer golpe
+g.valor.cada;    // segundos entre un golpe y otro
+```
+
+- **Pide la canción entera**, desde la muestra que suena primero: los segundos se cuentan desde ahí. Por partes, `BuscaGolpes`.
+- **Para igualar el tempo, usa `g.valor.bpm()`** y no el del análisis: es más exacto.
+- **Sirve si el tempo es constante.** Con confianza menor de 0,6, no se debe alinear solo.
+- **No sabe cuál golpe abre el compás**, y a veces los pone todos medio golpe tarde. Hay que dejar correrlos medio golpe, y de uno en uno.
 
 ## Qué tan bien va
 
@@ -70,6 +83,19 @@ A `stratum-dsp` se le dobla lo que da menos de 70 BPM, como hace Nepantla. Con m
 - **La confianza de la tonalidad** sirve: con 60 o más (dos de cada tres canciones) acertó el 95 %.
 - **La del BPM** dice qué tan marcado está el ritmo, y no si contó el doble o la mitad. Con menos de 30, casi no se nota ninguno.
 
+### Los golpes
+
+Con las mismas 240 generadas, cortadas al azar al principio. Bien quiere decir a menos de 20 ms, al principio y al final:
+
+| | De tempo fijo (180) | Con el tempo que se mueve (60) |
+|---|---|---|
+| Con confianza de 60 o más | 152 | 13 |
+| De esas, bien | 141 (93 %) | 5 |
+| De esas, medio golpe corridas | 8 | 0 |
+| Error de las que están bien | 1,8 ms la mitad; 9 ms el 95 % | 9,7 ms la mitad; 16 ms el 95 % |
+
+Con música de verdad, sin probar.
+
 ### Lo que falla
 
 - El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87.
@@ -84,9 +110,12 @@ y 4 pulsos, prefiriendo lo cercano a 125, y se afina el valor con la canción en
 **Tonalidad.** Se buscan las notas que suenan, se corrige la afinación si no es La = 440 Hz, y se compara cuánto suena cada una, y cuánto en
 el bajo, con lo que se espera en las 24 tonalidades. Esos pesos están medidos (`herramientas/ajustar.py`).
 
+**Golpes.** Se vuelve a medir dónde empiezan los sonidos, cuatro veces más fino, y se prueban todas las rejillas parecidas al BPM dado. Gana
+la que cae sobre más ataques en toda la canción. La confianza sale de en cuántas partes coincide.
+
 ## Repetir las medidas
 
-`herramientas/generar.py` hace las canciones, `medir.py` compara y `ajustar.py` calcula los pesos. Cada una dice cómo se usa.
+`herramientas/generar.py` hace las canciones, `medir.py` y `medir_golpes.py` comparan, y `ajustar.py` calcula los pesos. Cada una dice cómo se usa.
 
 ## Licencia
 

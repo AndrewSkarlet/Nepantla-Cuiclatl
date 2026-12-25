@@ -1,10 +1,10 @@
 //! Dice el BPM y la tonalidad de una canción, o de todas las de una carpeta. No cambia ningún archivo ni usa internet.
 
-use nepantla_cuiclatl::{Analisis, Analizador, Dato, Tonalidad};
+use nepantla_cuiclatl::{golpes, Analisis, Analizador, Dato, Tonalidad};
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::File;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,6 +24,8 @@ Dice el BPM y la tonalidad de tus canciones. No cambia los archivos ni usa inter
   --comparar   Compara con el BPM y la tonalidad que ya traen las etiquetas, y dice cuántos coinciden
   --csv        Una línea por canción, para abrirla en una hoja de cálculo
   --entera     Analiza la canción completa, y no solo los 2 minutos del centro
+  --golpes     Escribe en esta carpeta una copia en WAV de cada canción, con un clic donde cree que cae cada golpe, para
+               oír si acierta. Sirve si el tempo es constante
 
 La confianza va de 0 a 100. Con menos de 60, la tonalidad es dudosa.";
 
@@ -44,12 +46,13 @@ struct Cancion {
 }
 
 fn main() -> ExitCode {
-    let (mut comparar, mut csv, mut entera, mut rutas) = (false, false, false, Vec::new());
+    let (mut comparar, mut csv, mut entera, mut clics, mut rutas) = (false, false, false, false, Vec::new());
     for a in std::env::args_os().skip(1) {
         match a.to_str() {
             Some("--comparar") => comparar = true,
             Some("--csv") => csv = true,
             Some("--entera") => entera = true,
+            Some("--golpes") => clics = true,
             Some("-h" | "--help" | "--ayuda") => {
                 println!("{AYUDA}");
                 return ExitCode::SUCCESS;
@@ -96,7 +99,7 @@ fn main() -> ExitCode {
                     let i = siguiente.fetch_add(1, Ordering::Relaxed);
                     let Some(a) = archivos.get(i) else { break };
                     // Un error interno en un archivo no detiene a los demás
-                    let r = std::panic::catch_unwind(|| leer(a, entera).map_err(|e| e.to_string()));
+                    let r = std::panic::catch_unwind(|| leer(a, entera, clics).map_err(|e| e.to_string()));
                     if envia.send((i, r.unwrap_or_else(|_| Err("error interno".into())))).is_err() {
                         break;
                     }
@@ -155,7 +158,7 @@ fn buscar(carpeta: &Path, archivos: &mut Vec<PathBuf>) {
     }
 }
 
-fn leer(ruta: &Path, entera: bool) -> Result<Cancion, Box<dyn Error>> {
+fn leer(ruta: &Path, entera: bool, clics: bool) -> Result<Cancion, Box<dyn Error>> {
     let mut pista = Hint::new();
     if let Some(x) = ruta.extension().and_then(|x| x.to_str()) {
         pista.with_extension(x);
@@ -175,7 +178,7 @@ fn leer(ruta: &Path, entera: bool) -> Result<Cancion, Box<dyn Error>> {
 
     let mut analizador: Option<(Analizador, u32)> = None;
     let (mut tramo, mut van, mut fallos) = (0..u64::MAX, 0u64, 0);
-    let (mut muestras, mut mono) = (Vec::<f32>::new(), Vec::<f32>::new());
+    let (mut muestras, mut mono, mut todo) = (Vec::<f32>::new(), Vec::<f32>::new(), Vec::<f32>::new());
     // Un archivo cortado se analiza hasta donde llegue
     while let Ok(Some(paquete)) = formato.next_packet() {
         if paquete.track_id != elegida.id {
@@ -208,21 +211,69 @@ fn leer(ruta: &Path, entera: bool) -> Result<Cancion, Box<dyn Error>> {
         audio.copy_to_vec_interleaved(&mut muestras);
         mono.clear();
         mono.extend(muestras.chunks_exact(canales).map(|c| c.iter().sum::<f32>() / canales as f32));
+        if clics {
+            todo.extend(&mono);
+        }
         let fin = van + mono.len() as u64;
         let (i, j) = (tramo.start.clamp(van, fin) - van, tramo.end.clamp(van, fin) - van);
         a.agregar(&mono[i as usize..j as usize]);
         van = fin;
-        if van >= tramo.end {
+        if van >= tramo.end && !clics {
             break;
         }
     }
     // Las etiquetas del final del archivo aparecen al terminar de leerlo
     etiquetas(&mut *formato, &mut cancion);
-    cancion.analisis = analizador.ok_or("no se pudo decodificar nada")?.0.terminar();
+    let (analizador, frecuencia) = analizador.ok_or("no se pudo decodificar nada")?;
+    cancion.analisis = analizador.terminar();
     if cancion.analisis == Analisis::default() {
         return Err("muy corta o en silencio".into());
     }
+    if clics {
+        con_clics(ruta, &mut todo, frecuencia, &cancion)?;
+    }
     Ok(cancion)
+}
+
+/// La canción en mono y más baja, con un clic en cada golpe
+fn con_clics(ruta: &Path, mono: &mut [f32], frecuencia: u32, c: &Cancion) -> Result<(), Box<dyn Error>> {
+    let bpm = c.analisis.bpm.ok_or("no se encontró el ritmo")?.valor;
+    let g = golpes(mono, frecuencia, bpm).ok_or("no se encontraron los golpes")?;
+    let f = frecuencia as f64;
+    mono.iter_mut().for_each(|v| *v *= 0.5);
+    for n in 0.. {
+        let desde = (g.valor.golpe(n) * f).round() as usize;
+        if desde >= mono.len() {
+            break;
+        }
+        for (i, v) in mono[desde..].iter_mut().take((0.03 * f) as usize).enumerate() {
+            let t = i as f64 / f;
+            *v += 0.4 * ((-t * 150.0).exp() * (std::f64::consts::TAU * 1_500.0 * t).sin()) as f32;
+        }
+    }
+    let nombre = format!("{} (golpes).wav", ruta.file_stem().unwrap_or_default().to_string_lossy());
+    // `create_new`: nunca encima de un archivo que ya esté
+    let archivo = File::create_new(&nombre).map_err(|e| format!("no se pudo escribir «{nombre}»: {e}"))?;
+    let largo = u32::try_from(mono.len() * 2).ok().filter(|n| *n < u32::MAX - 36).ok_or("es demasiado larga")?;
+    let mut w = BufWriter::new(archivo);
+    w.write_all(b"RIFF")?;
+    w.write_all(&(largo + 36).to_le_bytes())?;
+    w.write_all(b"WAVEfmt \x10\0\0\0\x01\0\x01\0")?;
+    w.write_all(&frecuencia.to_le_bytes())?;
+    w.write_all(&(frecuencia * 2).to_le_bytes())?;
+    w.write_all(b"\x02\0\x10\0data")?;
+    w.write_all(&largo.to_le_bytes())?;
+    for v in mono.iter() {
+        w.write_all(&((v.clamp(-1.0, 1.0) * 32_767.0) as i16).to_le_bytes())?;
+    }
+    w.flush()?;
+    eprintln!(
+        "«{nombre}»: {:.3} BPM, primer golpe en {:.3} s, confianza {:.0}",
+        g.valor.bpm(),
+        g.valor.primero,
+        g.confianza * 100.0
+    );
+    Ok(())
 }
 
 /// El BPM y la tonalidad que ya trae el archivo
