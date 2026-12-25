@@ -43,10 +43,13 @@ O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `termina
 
 Andrew la corrió sobre 89 canciones suyas (25 de diciembre de 2026). Solo 16 traían el BPM en su etiqueta, y ninguna la tonalidad:
 
-- **BPM:** 11 de 16 iguales a la etiqueta, y otras 4 al doble o a la mitad. La que falta dio dos tercios de lo que dice la suya.
-- **Tonalidad:** sin comprobar. Lo que se ve es que las versiones de una misma canción (en vivo, instrumental, remix) salen iguales.
+- **BPM:** 11 de 16 iguales a la etiqueta, y otras 4 al doble o a la mitad. La que falta dio dos tercios: va en 6/8, y es el doble del pulso
+  que publica Hooktheory.
+- **Tonalidad:** 7 de 8 iguales a la que publican Hooktheory (transcripciones hechas a mano) o Karaoke Version. La que falló salió a una quinta,
+  y era la única de las ocho con confianza menor de 60.
+- Las versiones de una misma canción (en vivo, instrumental, remix) salen en la misma tonalidad.
 
-Son pocas, y no se han comparado con `stratum-dsp`.
+Son pocas, casi todas en menor, y no se han comparado con `stratum-dsp`.
 
 ### Con canciones generadas
 
