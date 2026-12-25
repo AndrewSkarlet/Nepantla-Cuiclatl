@@ -7,7 +7,7 @@ Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
 
-Estado: 0.1.0, en desarrollo. Nepantla todavía no la usa.
+Estado: 0.1.1, en desarrollo. Se está conectando a Nepantla, en una rama.
 
 ## El programa
 
@@ -22,7 +22,7 @@ GitHub también lo compila para Windows y Linux en cada push: está en los artef
 
 ```
    BPM conf.  Tonalidad                 conf.  Canción
-  98.8    70  Do menor               5A    84  c1.mp3   [etiqueta: 98 BPM, Cm]
+  98.8    88  Do menor               5A    84  c1.mp3   [etiqueta: 98 BPM, Cm]
 ```
 
 «5A» es su lugar en la rueda Camelot: las canciones con el mismo número, o con el de al lado, suelen sonar bien juntas. `--comparar`
@@ -39,7 +39,18 @@ O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `termina
 
 ## Qué tan bien va
 
-**Medido solo con canciones generadas, no con grabaciones de verdad.** Son 240 de 45 segundos, con tempo y tonalidad conocidos: corales de
+### Con música de verdad
+
+Andrew la corrió sobre 89 canciones suyas (25 de diciembre de 2026). Solo 16 traían el BPM en su etiqueta, y ninguna la tonalidad:
+
+- **BPM:** 11 de 16 iguales a la etiqueta, y otras 4 al doble o a la mitad. La que falta dio dos tercios de lo que dice la suya.
+- **Tonalidad:** sin comprobar. Lo que se ve es que las versiones de una misma canción (en vivo, instrumental, remix) salen iguales.
+
+Son pocas, y no se han comparado con `stratum-dsp`.
+
+### Con canciones generadas
+
+Son 240 de 45 segundos, con tempo y tonalidad conocidos: corales de
 Bach, bailes tradicionales y pop inventado, con otras partituras y otros instrumentos que las 720 con que se ajustó. El pop sale del mismo
 generador en las dos partes, y eso favorece a Cuiclatl.
 
@@ -54,7 +65,7 @@ generador en las dos partes, y eso favorece a Cuiclatl.
 A `stratum-dsp` se le dobla lo que da menos de 70 BPM, como hace Nepantla. Con música de verdad se espera menos en los dos.
 
 - **La confianza de la tonalidad** sirve: con 60 o más (dos de cada tres canciones) acertó el 95 %.
-- **La del BPM** dice qué tan marcado está el ritmo, y no si contó el doble o la mitad.
+- **La del BPM** dice qué tan marcado está el ritmo, y no si contó el doble o la mitad. Con menos de 30, casi no se nota ninguno.
 
 ### Lo que falla
 

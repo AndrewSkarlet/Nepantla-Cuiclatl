@@ -6,7 +6,7 @@ BPM y tonalidad para [Nepantla](https://github.com/AndrewSkarlet/Nepantla). Qué
 
 - Se habla y se escribe en español: código, comentarios, mensajes y commits. El comentario dice por qué.
 - Sin merge, PR ni publicación si Andrew no los pide. **La licencia la escoge él.**
-- El repositorio es público: ni música ajena, ni datos personales, ni rutas de una máquina. Lo que genera `herramientas/` tampoco se sube.
+- Todo se escribe como si el repositorio fuera público (hoy es privado): ni música ajena, ni nombres de las canciones de Andrew, ni datos personales, ni rutas de una máquina. Lo que genera `herramientas/` tampoco se sube.
 - Nada copiado ni adaptado de GPL, LGPL ni AGPL (aubio, Essentia, libKeyFinder, BTrack y QM lo son). La biblioteca, sin dependencias.
 - Un número medido se marca como medido, y dice con qué.
 - Un archivo malo nunca provoca un `panic` ni un ciclo sin fin. Lo que no se sabe es `None`, nunca 0.
@@ -30,9 +30,10 @@ modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código par
 
 ## Pendientes
 
-1. Medir con música de verdad: `cuiclatl --comparar` sobre una carpeta con etiquetas de confianza.
-2. Usarla en Nepantla, en vez de `stratum-dsp`: otro `DetectorMusical` en `motor/src/analisis/`, y subir la versión de `BPM` y `TONALIDAD`
-   en `ClaseAnalisis`, que vuelve a analizar la biblioteca. Falta el OK de Andrew. Los de menos de 70 se siguen doblando ahí.
+1. Medir más con música de verdad: solo hay 16 canciones con BPM en su etiqueta, y ninguna con tonalidad (README).
+2. Nepantla la usará como biblioteca (decisión de Andrew, 25 de diciembre de 2026), para las playlists inteligentes, la cola infinita y una
+   consola de DJ. El adaptador está en `motor/src/analisis/cuiclatl.rs`. La fija por hash: aquí no se reescribe el historial.
+   Para la consola faltaría decir **en qué momento** cae cada golpe y cada compás, y no solo cuántos hay. Sin aprobar.
 3. Decidir el doble o la mitad en lo rápido. Se probó premiar que la caja suene cada dos pulsos, y empeoró.
 4. El programa no lee Opus, APE, WavPack, DSD ni los formatos de Nepantla Codecs.
 5. No se ha probado en un teléfono.

@@ -17,6 +17,9 @@ const PESOS: [(f64, f64); 4] = [(1.0, 0.3), (2.0, 0.3), (3.0, 0.1), (4.0, 0.3)];
 /// canciones de `herramientas/`, igual que el ancho, en octavas
 const CENTRO: f64 = 125.0;
 const ANCHO: f64 = 0.9;
+/// Lo que se repite una canción cuyo ritmo merece media confianza. En música de verdad casi nada pasa de 0,5, y desde
+/// 0,08 ya acertaba: medido con 16 canciones con etiqueta. El ruido queda por debajo de 0,04 (tests/ruido.rs)
+const MEDIA: f64 = 0.1;
 
 pub(crate) struct Pulso {
     fft: Fft,
@@ -145,7 +148,7 @@ impl Pulso {
             }
             bpm *= 1.005;
         }
-        (mejor.0 > 0.0).then(|| (afinar(&curvas, self.por_segundo, mejor.1), mejor.0.clamp(0.0, 1.0)))
+        (mejor.0 > 0.0).then(|| (afinar(&curvas, self.por_segundo, mejor.1), mejor.0 / (mejor.0 + MEDIA)))
     }
 }
 

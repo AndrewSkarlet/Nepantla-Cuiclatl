@@ -1,6 +1,6 @@
 [package]
 name = "nepantla-cuiclatl"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.80"
 description = "BPM y tonalidad de una canción, en Rust puro y sin dependencias"
