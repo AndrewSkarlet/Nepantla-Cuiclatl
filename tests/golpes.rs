@@ -96,3 +96,36 @@ fn sin_golpes_no_se_inventan() {
         .collect();
     assert!(golpes(&ruido, 22_050, 120.0).map_or(true, |d| d.confianza < 0.3));
 }
+
+/// Igual que `cancion`, pero hasta el segundo `calla` solo queda el tono, y sube desde el silencio
+fn con_entrada(calla: f64, segundos: f64, cuando: impl Fn(f64) -> f64) -> Vec<f32> {
+    let f = 22_050.0;
+    let mut x = cancion(22_050, segundos, cuando);
+    for (i, v) in x[..(calla * f) as usize].iter_mut().enumerate() {
+        let t = i as f64 / f;
+        *v = (0.1 * (t / calla).powi(2) * (TAU * 330.0 * t).sin()) as f32;
+    }
+    x
+}
+
+#[test]
+fn dice_en_que_segundo_entra_el_ritmo() {
+    let (primero, cada) = (0.2, 60.0 / 128.0);
+    for calla in [0.0, 6.0, 18.0, 45.0] {
+        let x = con_entrada(calla, 90.0, |n| primero + n * cada);
+        let d = golpes(&x, 22_050, 128.0).unwrap();
+        let real = primero + ((calla - primero) / cada).ceil() * cada;
+        assert!((d.valor.entra - real).abs() < 0.02, "calla {calla}: {real} y {d:?}");
+        // La rejilla se cuenta hacia atrás hasta el principio, y una entrada tranquila no la hace dudosa
+        assert!(d.valor.primero < cada && d.confianza > 0.85, "calla {calla}: {d:?}");
+    }
+}
+
+#[test]
+fn una_parte_a_otro_tempo_si_quita_confianza() {
+    // Como un remate más rápido: 75 segundos a 95 BPM y 25 a 97
+    let (a, b) = (60.0 / 95.0, 60.0 / 97.0);
+    let x = cancion(22_050, 100.0, |n| if n * a < 75.0 { n * a } else { 75.0 + (n - (75.0 / a).ceil()) * b });
+    let d = golpes(&x, 22_050, 95.0);
+    assert!(d.map_or(true, |d| d.confianza < 0.6), "{d:?}");
+}

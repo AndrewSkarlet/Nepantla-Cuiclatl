@@ -25,7 +25,7 @@ Dice el BPM y la tonalidad de tus canciones. No cambia los archivos ni usa inter
   --csv        Una línea por canción, para abrirla en una hoja de cálculo
   --entera     Analiza la canción completa, y no solo los 2 minutos del centro
   --golpes     Escribe en esta carpeta una copia en WAV de cada canción, con un clic donde cree que cae cada golpe, para
-               oír si acierta. Sirve si el tempo es constante
+               oír si acierta, y dice cuándo entra el ritmo. Sirve si el tempo es constante
 
 La confianza va de 0 a 100. Con menos de 60, la tonalidad es dudosa.";
 
@@ -268,9 +268,9 @@ fn con_clics(ruta: &Path, mono: &mut [f32], frecuencia: u32, c: &Cancion) -> Res
     }
     w.flush()?;
     eprintln!(
-        "«{nombre}»: {:.3} BPM, primer golpe en {:.3} s, confianza {:.0}",
+        "«{nombre}»: {:.3} BPM, el ritmo entra en el segundo {:.2}, confianza {:.0}",
         g.valor.bpm(),
-        g.valor.primero,
+        g.valor.entra,
         g.confianza * 100.0
     );
     Ok(())

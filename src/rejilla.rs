@@ -26,6 +26,13 @@ const HOLGURA: f64 = 0.006;
 const SEGUNDOS: f64 = 900.0;
 /// Hasta aquí, un golpe «cae donde dice la rejilla»
 const CERCA_S: f64 = 0.025;
+/// Cuánto puede cambiar el tempo de una parte a otra y seguir buscándose ahí un ritmo
+const OTRO_TEMPO: f64 = 0.03;
+/// Golpes que se miran juntos para decir que ya entró el ritmo: cuatro compases de cuatro
+const ENTRADA: usize = 16;
+
+/// En segundos: el origen, el paso y el golpe en que entra el ritmo. Al final, la confianza
+type Rejilla = (f64, f64, f64, f64);
 
 impl Ataques {
     pub(crate) fn nuevo(frecuencia: u32) -> Self {
@@ -67,8 +74,8 @@ impl Ataques {
         self.cola.drain(..desde.min(self.cola.len()));
     }
 
-    /// El origen y el paso en segundos, y la confianza. `bpm`: el que se cree que tiene
-    pub(crate) fn terminar(self, bpm: f64) -> Option<(f64, f64, f64)> {
+    /// `bpm`: el que se cree que tiene
+    pub(crate) fn terminar(self, bpm: f64) -> Option<Rejilla> {
         let paso = 60.0 / bpm * self.por_segundo;
         let cabe = (SEGUNDOS * self.por_segundo) as usize;
         let sobra = self.golpes.len().saturating_sub(cabe) / 2;
@@ -131,21 +138,57 @@ impl Ataques {
         let partes = ((n as f64 / p / 16.0) as usize).clamp(1, 24);
         let largo = n / partes;
         let (medio, cerca) = ((p / 2.0) as i64, (CERCA_S * self.por_segundo) as i64);
-        let caen = (0..partes).filter(|i| {
-            let en = |d: i64| suma(o + d as f64, p, i * largo, (i + 1) * largo);
-            (-medio..=medio).max_by(|a, b| en(*a).total_cmp(&en(*b))).is_some_and(|d| d.abs() <= cerca)
-        });
-        let parte = caen.count() as f64 / partes as f64;
+        let vistas: Vec<(f64, bool)> = (0..partes)
+            .map(|i| {
+                let (a, b) = (i * largo, (i + 1) * largo);
+                let en = |d: i64| suma(o + d as f64, p, a, b);
+                let d = (-medio..=medio).max_by(|a, b| en(*a).total_cmp(&en(*b))).unwrap_or(0);
+                // Un contratiempo que en un trozo suena apenas más que el golpe no quiere decir que la rejilla se perdió
+                let cae = d.abs() <= cerca || (en(0) > 0.0 && en(0) >= 0.75 * en(d));
+                // Cuánto ritmo hay aquí, aunque sea a otro tempo
+                let (centro, fino) = ((a + b) as f64 / 2.0, 4.0 * p / largo as f64);
+                let cuantos = (OTRO_TEMPO * p / fino).ceil() as i64;
+                let ritmo = (-cuantos..=cuantos)
+                    .map(|k| p + k as f64 * fino)
+                    .flat_map(|q| (0..(q / 2.0) as usize).map(move |j| (q, j)))
+                    .map(|(q, j)| suma(centro + 2.0 * j as f64, q, a, b))
+                    .fold(f64::MIN, f64::max);
+                (ritmo, cae)
+            })
+            .collect();
+        // Una entrada o un puente sin ritmo no dicen nada de la rejilla: no cuentan. Una parte con ritmo a otro tempo, sí
+        let mut ritmos: Vec<f64> = vistas.iter().map(|v| v.0).collect();
+        ritmos.sort_by(f64::total_cmp);
+        let bastante = 0.5 * ritmos[(partes - 1) * 3 / 4];
+        let (caen, con_ritmo) =
+            vistas.iter().filter(|v| v.0 >= bastante).fold((0, 0), |(c, t), v| (c + v.1 as usize, t + 1));
+        let parte = caen as f64 / con_ritmo.max(1) as f64;
         // El error más común es el contratiempo: cuanto más se parece a los golpes, menos confianza. Los números hacen que se
         // parezca a cuántas veces acierta, medido con las canciones de «ajuste»
         let margen = 1.0 - (suma(o + p / 2.0, p, 0, n) / fuerza).clamp(0.0, 1.0);
         let confianza = parte.powi(4) * (0.7 + 0.25 * margen);
 
+        // El ritmo entra en el primer golpe que suena como los demás, y al que le siguen otros
+        let inicio = o.rem_euclid(p);
+        let golpe: Vec<f64> = (0..)
+            .map(|k| inicio + k as f64 * p)
+            .take_while(|t| *t < n as f64 - 1.0)
+            .map(|t| suave[t as usize].max(suave[t as usize + 1]))
+            .collect();
+        let entra = golpe
+            .windows(ENTRADA)
+            .position(|g| g[0] >= fuerza && g.iter().sum::<f64>() >= 0.5 * fuerza * ENTRADA as f64)
+            .or_else(|| golpe.iter().position(|g| *g >= fuerza))
+            .unwrap_or(0);
+
         // Una trama habla de su centro, y la resta contra dos antes corre el ataque una trama
         let trama = 1.0 / self.por_segundo;
         let medio = self.n as f64 / 2.0 / (self.por_segundo * self.salto as f64);
-        let primero = (o + sobra as f64 - 1.0) * trama + medio;
-        Some((primero.rem_euclid(p * trama), p * trama, confianza))
+        let segundo = |t: f64| (t + sobra as f64 - 1.0) * trama + medio;
+        let (primero, cada) = (segundo(o).rem_euclid(p * trama), p * trama);
+        // Contado desde el origen, para que sea exactamente uno de los golpes
+        let cual = ((segundo(inicio + entra as f64 * p) - primero) / cada).round().max(0.0);
+        Some((primero, cada, primero + cual * cada, confianza))
     }
 }
 

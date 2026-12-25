@@ -7,7 +7,7 @@ Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
 
-Estado: 0.2.0, en desarrollo. Se está conectando a Nepantla, en una rama.
+Estado: 0.3.0, en desarrollo. Se está conectando a Nepantla, en una rama.
 
 ## El programa
 
@@ -41,13 +41,15 @@ O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `termina
 
 ```rust
 let g = nepantla_cuiclatl::golpes(&cancion_entera, 44_100, bpm)?;
-g.valor.primero; // segundo del primer golpe
+g.valor.primero; // segundo en que empieza la cuenta: siempre cerca de 0, aunque la canción siga en silencio
 g.valor.cada;    // segundos entre un golpe y otro
+g.valor.entra;   // segundo en que entra el ritmo
 ```
 
 - **Pide la canción entera**, desde la muestra que suena primero: los segundos se cuentan desde ahí. Por partes, `BuscaGolpes`.
 - **Para igualar el tempo, usa `g.valor.bpm()`** y no el del análisis: es más exacto.
 - **Sirve si el tempo es constante.** Con confianza menor de 0,6, no se debe alinear solo.
+- **Antes de `entra`, los golpes son solo la cuenta hacia atrás.** Ahí la canción puede no tener ritmo, o llevar otro.
 - **No sabe cuál golpe abre el compás**, y a veces los pone todos medio golpe tarde. Hay que dejar correrlos medio golpe, y de uno en uno.
 
 ## Qué tan bien va
@@ -89,18 +91,25 @@ Con las mismas 240 generadas, cortadas al azar al principio. Bien quiere decir a
 
 | | De tempo fijo (180) | Con el tempo que se mueve (60) |
 |---|---|---|
-| Con confianza de 60 o más | 152 | 13 |
-| De esas, bien | 141 (93 %) | 5 |
-| De esas, medio golpe corridas | 8 | 0 |
-| Error de las que están bien | 1,8 ms la mitad; 9 ms el 95 % | 9,7 ms la mitad; 16 ms el 95 % |
+| Con confianza de 60 o más | 168 | 15 |
+| De esas, bien | 150 (89 %) | 6 |
+| De esas, medio golpe corridas | 12 | 0 |
+| Error de las que están bien | 1,9 ms la mitad; 9 ms el 95 % | 11 ms la mitad; 16 ms el 95 % |
 
-Con música de verdad, sin probar.
+Con 23 canciones de Andrew (25 de diciembre de 2026), comparando la rejilla por partes con los ataques, medidos aparte con otro programa. Doce
+sirvieron para ajustar la confianza; las otras once, no:
+
+- **16 con confianza de 60 o más**, y en todas la rejilla sigue a los ataques, casi siempre a menos de 15 ms. En dos, alguna parte suena más
+  fuerte en el contratiempo: ahí no es seguro cuál es el golpe.
+- **7 con menos.** Dos cambian de tempo a la mitad (de 95 a 97, y de 115 a 118 BPM), otra varias veces, y en dos no se encontró una rejilla
+  buena. En las otras dos la rejilla parece bien, y la confianza salió corta.
+- Falta que alguien las oiga con los clics.
 
 ### Lo que falla
 
 - El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87.
 - La tonalidad relativa, que tiene las mismas notas: La menor en lugar de Do mayor.
-- Si la canción cambia de tempo o de tonalidad, da un solo valor.
+- Si la canción cambia de tempo o de tonalidad, da un solo valor. Los golpes, entonces, solo sirven en una parte, y la confianza baja.
 
 ## Cómo funciona
 
@@ -111,7 +120,8 @@ y 4 pulsos, prefiriendo lo cercano a 125, y se afina el valor con la canción en
 el bajo, con lo que se espera en las 24 tonalidades. Esos pesos están medidos (`herramientas/ajustar.py`).
 
 **Golpes.** Se vuelve a medir dónde empiezan los sonidos, cuatro veces más fino, y se prueban todas las rejillas parecidas al BPM dado. Gana
-la que cae sobre más ataques en toda la canción. La confianza sale de en cuántas partes coincide.
+la que cae sobre más ataques en toda la canción. La confianza sale de en cuántas partes con ritmo
+coincide: una entrada o un puente tranquilos no cuentan. El ritmo entra en el primer golpe que suena como los demás y al que le siguen otros.
 
 ## Repetir las medidas
 

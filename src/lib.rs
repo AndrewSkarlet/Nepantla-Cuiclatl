@@ -107,10 +107,13 @@ pub fn notas(mono: &[f32], frecuencia: u32) -> Option<[[f64; 12]; 2]> {
 /// Dónde caen los golpes de una canción de tempo constante. En segundos desde la primera muestra que se agregó
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Golpes {
-    /// El primero, de 0 a `cada`
+    /// Donde empieza la cuenta, de 0 a `cada`. La canción puede estar aún en silencio: el ritmo se oye desde `entra`
     pub primero: f64,
     /// Cuánto hay de un golpe al siguiente
     pub cada: f64,
+    /// El golpe en que entra el ritmo, después de una entrada sin él. Antes, los golpes son la misma cuenta hacia atrás, y ahí
+    /// la canción puede no tener ritmo o llevar otro
+    pub entra: f64,
 }
 
 impl Golpes {
@@ -156,12 +159,12 @@ impl BuscaGolpes {
     /// `bpm`: el detectado, el de la etiqueta o el corregido a mano, con hasta 0,6 % de error. También sirve el doble o la
     /// mitad. `None` si no hay golpes.
     ///
-    /// La confianza dice si la canción sigue la rejilla de principio a fin. Con menos de 0,6, mejor preguntar: el tempo se
+    /// La confianza dice si la canción sigue la rejilla en todas las partes que tienen ritmo. Con menos de 0,6, mejor preguntar: el tempo se
     /// mueve, como en una grabación en vivo, o los golpes no se distinguen. Lo que no nota bien es el contratiempo: a veces
     /// los pone todos medio golpe tarde, y quien la use tiene que poder correrlos.
     pub fn terminar(self, bpm: f64) -> Option<Dato<Golpes>> {
-        let (primero, cada, confianza) = self.ataques.terminar(BPM.contains(&bpm).then_some(bpm)?)?;
-        Some(Dato { valor: Golpes { primero, cada }, confianza })
+        let (primero, cada, entra, confianza) = self.ataques.terminar(BPM.contains(&bpm).then_some(bpm)?)?;
+        Some(Dato { valor: Golpes { primero, cada, entra }, confianza })
     }
 }
 
