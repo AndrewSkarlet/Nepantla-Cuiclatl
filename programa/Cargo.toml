@@ -1,0 +1,14 @@
+# Aparte de la biblioteca, para que ella siga sin dependencias
+[package]
+name = "cuiclatl"
+version = "0.1.0"
+edition = "2021"
+description = "Dice el BPM y la tonalidad de una canción o de una carpeta"
+publish = false
+
+[dependencies]
+nepantla-cuiclatl = { path = ".." }
+# Lee los archivos. MPL-2.0, y la misma que usa Nepantla
+symphonia = { version = "=0.6.1", features = ["all"] }
+
+[workspace]

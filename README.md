@@ -1,0 +1,80 @@
+# Nepantla Cuiclatl
+
+Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https://github.com/AndrewSkarlet/Nepantla).
+
+- **La biblioteca** (`src/`): Rust puro, sin dependencias y sin `unsafe`. Recibe el audio ya decodificado y devuelve el resultado. No sabe
+  de archivos ni de pantallas, así que sirve para una app o dentro del motor.
+- **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
+  los archivos ni usa internet.
+
+Estado: 0.1.0, en desarrollo. Nepantla todavía no la usa.
+
+## El programa
+
+```sh
+cd programa
+cargo build --release
+target/release/cuiclatl "Mi canción.flac"
+target/release/cuiclatl --comparar "Carpeta de música"
+```
+
+GitHub también lo compila para Windows y Linux en cada push: está en los artefactos de la ejecución.
+
+```
+   BPM conf.  Tonalidad                 conf.  Canción
+  98.8    70  Do menor               5A    84  c1.mp3   [etiqueta: 98 BPM, Cm]
+```
+
+«5A» es su lugar en la rueda Camelot: las canciones con el mismo número, o con el de al lado, suelen sonar bien juntas. `--comparar`
+cuenta cuántas coinciden con sus etiquetas; `--csv` sirve para una hoja de cálculo, y `--entera` analiza toda la canción y no solo los 2
+minutos del centro.
+
+## La biblioteca
+
+```rust
+let a = nepantla_cuiclatl::analizar(&muestras_mono, 44_100);
+```
+
+O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `terminar`. Lo que no se sabe es `None`.
+
+## Qué tan bien va
+
+**Medido solo con canciones generadas, no con grabaciones de verdad.** Son 240 de 45 segundos, con tempo y tonalidad conocidos: corales de
+Bach, bailes tradicionales y pop inventado, con otras partituras y otros instrumentos que las 720 con que se ajustó. El pop sale del mismo
+generador en las dos partes, y eso favorece a Cuiclatl.
+
+| | Cuiclatl | `stratum-dsp` 2.2.0, el que usa Nepantla |
+|---|---|---|
+| BPM correcto (±4 %) | **90 %** | 79 % |
+| BPM correcto, o su doble, mitad, triple o tercio | **99 %** | 94 % |
+| Tonalidad exacta | **83 %** | 75 % |
+| Tiempo para 2 minutos de audio, en la PC | 0,4 s | 2,2 s |
+| Memoria de ese proceso | 34 MB | 278 MB |
+
+A `stratum-dsp` se le dobla lo que da menos de 70 BPM, como hace Nepantla. Con música de verdad se espera menos en los dos.
+
+- **La confianza de la tonalidad** sirve: con 60 o más (dos de cada tres canciones) acertó el 95 %.
+- **La del BPM** dice qué tan marcado está el ritmo, y no si contó el doble o la mitad.
+
+### Lo que falla
+
+- El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87.
+- La tonalidad relativa, que tiene las mismas notas: La menor en lugar de Do mayor.
+- Si la canción cambia de tempo o de tonalidad, da un solo valor.
+
+## Cómo funciona
+
+**BPM.** Se mide cuándo empieza cada sonido en cinco bandas, del bombo a los platillos. Después se busca cada cuánto se repite eso a 1, 2, 3
+y 4 pulsos, prefiriendo lo cercano a 125, y se afina el valor con la canción entera.
+
+**Tonalidad.** Se buscan las notas que suenan, se corrige la afinación si no es La = 440 Hz, y se compara cuánto suena cada una, y cuánto en
+el bajo, con lo que se espera en las 24 tonalidades. Esos pesos están medidos (`herramientas/ajustar.py`).
+
+## Repetir las medidas
+
+`herramientas/generar.py` hace las canciones, `medir.py` compara y `ajustar.py` calcula los pesos. Cada una dice cómo se usa.
+
+## Licencia
+
+Todavía no tiene: la decide Andrew. El programa usa [Symphonia](https://github.com/pdeljanov/Symphonia) 0.6.1 (MPL-2.0) para leer los
+archivos; la biblioteca, nada.

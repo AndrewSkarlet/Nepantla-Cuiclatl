@@ -1,0 +1,48 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.100 1.80 --profile minimal --component clippy,rustfmt
+      - run: cargo +1.100 fmt --check
+      - run: cargo +1.100 clippy --all-targets
+      - run: cargo +1.100 test
+      - run: cargo +1.100 doc --no-deps
+      # El Rust más viejo que promete Cargo.toml
+      - run: cargo +1.80 build
+      - run: cargo +1.100 fmt --check -- --config-path ..
+        working-directory: programa
+      - run: cargo +1.100 clippy --locked
+        working-directory: programa
+
+  # El programa listo para usar, en los artefactos de cada ejecución
+  programa:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install 1.100 --profile minimal
+      - run: cargo +1.100 build --release --locked
+        working-directory: programa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuiclatl-${{ runner.os }}
+          path: |
+            programa/target/release/cuiclatl
+            programa/target/release/cuiclatl.exe
+          if-no-files-found: error

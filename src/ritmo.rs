@@ -1,0 +1,191 @@
+//! Cómo se busca el BPM: dónde empiezan los sonidos, y cada cuánto se repiten.
+
+use crate::fft::Fft;
+
+/// Tramas por segundo, aproximadas
+const TRAMAS: f64 = 100.0;
+/// Bordes de las bandas, en Hz: bombo, bajo y caja, voces, y dos de platillos
+const BORDES: [f64; 6] = [30.0, 130.0, 400.0, 1_600.0, 5_000.0, 11_000.0];
+const BANDAS: usize = BORDES.len() - 1;
+const SUB: usize = 6;
+
+const BPM_MIN: f64 = 50.0;
+const BPM_MAX: f64 = 220.0;
+/// A cuántos pulsos se mira si la canción se repite, y cuánto cuenta cada uno. El 3 es para los compases de tres
+const PESOS: [(f64, f64); 4] = [(1.0, 0.3), (2.0, 0.3), (3.0, 0.1), (4.0, 0.3)];
+/// El doble y la mitad de un tempo se repiten igual de bien: se prefiere el más cercano a este. Medido con las
+/// canciones de `herramientas/`, igual que el ancho, en octavas
+const CENTRO: f64 = 125.0;
+const ANCHO: f64 = 0.9;
+
+pub(crate) struct Pulso {
+    fft: Fft,
+    n: usize,
+    salto: usize,
+    por_segundo: f64,
+    /// Qué parte de la transformada toca a cada sub-banda
+    rangos: Vec<(usize, usize)>,
+    antes: Vec<f32>,
+    cola: Vec<f32>,
+    mag: Vec<f32>,
+    golpes: Vec<[f32; BANDAS]>,
+}
+
+impl Pulso {
+    pub(crate) fn nuevo(frecuencia: u32) -> Self {
+        let f = frecuencia as f64;
+        let n = ((f * 0.033) as usize).next_power_of_two().max(64);
+        let salto = ((f / TRAMAS).round() as usize).max(1);
+        let ultimo = n / 2;
+        let mut rangos = Vec::new();
+        for w in BORDES.windows(2) {
+            let hz = |i: usize| w[0] * (w[1] / w[0]).powf(i as f64 / SUB as f64);
+            for s in 0..SUB {
+                let a = ((hz(s) * n as f64 / f).round() as usize).min(ultimo);
+                let b = ((hz(s + 1) * n as f64 / f).round() as usize).clamp(a, ultimo);
+                rangos.push((a, b));
+            }
+        }
+        Self {
+            fft: Fft::nueva(n),
+            n,
+            salto,
+            por_segundo: f / salto as f64,
+            antes: vec![f32::NAN; rangos.len()],
+            rangos,
+            cola: Vec::new(),
+            mag: Vec::new(),
+            golpes: Vec::new(),
+        }
+    }
+
+    pub(crate) fn agregar(&mut self, x: &[f32]) {
+        self.cola.extend_from_slice(x);
+        let mut desde = 0;
+        while self.cola.len() >= desde + self.n {
+            self.fft.magnitudes(&self.cola[desde..desde + self.n], &mut self.mag);
+            let mut g = [0f32; BANDAS];
+            for (i, &(a, b)) in self.rangos.iter().enumerate() {
+                if a == b {
+                    continue;
+                }
+                let e = (self.mag[a..b].iter().map(|v| v * v).sum::<f32>().sqrt() * 300.0).ln_1p();
+                if self.antes[i].is_finite() {
+                    g[i / SUB] += (e - self.antes[i]).max(0.0);
+                }
+                self.antes[i] = e;
+            }
+            self.golpes.push(g);
+            desde += self.salto;
+        }
+        self.cola.drain(..desde.min(self.cola.len()));
+    }
+
+    /// Cada banda sin su nivel medio local, y con la misma fuerza
+    fn curvas(&self) -> Vec<Vec<f64>> {
+        let n = self.golpes.len();
+        let r = (0.5 * self.por_segundo) as usize;
+        (0..BANDAS)
+            .filter_map(|b| {
+                let mut suma = vec![0f64; n + 1];
+                for i in 0..n {
+                    suma[i + 1] = suma[i] + self.golpes[i][b] as f64;
+                }
+                let c: Vec<f64> = (0..n)
+                    .map(|i| {
+                        let (a, z) = (i.saturating_sub(r), (i + r + 1).min(n));
+                        (self.golpes[i][b] as f64 - (suma[z] - suma[a]) / (z - a) as f64).max(0.0)
+                    })
+                    .collect();
+                let m = c.iter().sum::<f64>() / n as f64;
+                let e = (c.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / n as f64).sqrt();
+                (e > 1e-4).then(|| c.iter().map(|v| (v - m) / e).collect())
+            })
+            .collect()
+    }
+
+    /// BPM y confianza, de 0 a 1
+    pub(crate) fn terminar(self) -> Option<(f64, f64)> {
+        let n = self.golpes.len();
+        if n < 2 * self.por_segundo as usize {
+            return None;
+        }
+        let curvas = self.curvas();
+        if curvas.is_empty() {
+            return None;
+        }
+        let max = (((4.5 * 60.0 / BPM_MIN) * self.por_segundo) as usize).min(n * 2 / 3);
+        // Cuánto se parece la canción a sí misma, movida ese tiempo
+        let mut ac = vec![0f64; max + 1];
+        for c in &curvas {
+            for (d, v) in ac.iter_mut().enumerate() {
+                *v += c[d..].iter().zip(c).map(|(a, b)| a * b).sum::<f64>() / (n - d) as f64;
+            }
+        }
+        let cero = ac[0];
+        ac.iter_mut().for_each(|v| *v /= cero);
+        let en = |d: f64| {
+            let i = d as usize;
+            if i + 1 < ac.len() {
+                ac[i] + (ac[i + 1] - ac[i]) * (d - i as f64)
+            } else {
+                0.0
+            }
+        };
+        // El máximo cerca, porque nadie toca exacto
+        let cerca = |d: f64| (-2..=2).map(|k| en((d + k as f64 * 0.5).max(0.0))).fold(f64::MIN, f64::max);
+        let mut mejor = (f64::MIN, 0.0);
+        let mut bpm = BPM_MIN;
+        while bpm <= BPM_MAX {
+            let t = 60.0 / bpm * self.por_segundo;
+            let s = PESOS.iter().map(|(k, p)| p * cerca(t * k)).sum::<f64>();
+            let s = s * (-0.5 * ((bpm / CENTRO).log2() / ANCHO).powi(2)).exp();
+            if s > mejor.0 {
+                mejor = (s, bpm);
+            }
+            bpm *= 1.005;
+        }
+        (mejor.0 > 0.0).then(|| (afinar(&curvas, self.por_segundo, mejor.1), mejor.0.clamp(0.0, 1.0)))
+    }
+}
+
+/// Busca el valor exacto alrededor de `cerca`, con la canción entera
+fn afinar(curvas: &[Vec<f64>], por_segundo: f64, cerca: f64) -> f64 {
+    let n = curvas[0].len();
+    let total: Vec<f64> = (0..n).map(|i| curvas.iter().map(|c| c[i]).sum()).collect();
+    // Cuánto laten los golpes a ese tempo, sumando trozos por separado: entre uno y otro el pulso puede correrse
+    let fuerza = |bpm: f64, largo: usize| -> f64 {
+        let trozos = total.chunks(largo).filter(|c| c.len() * 2 > largo);
+        trozos
+            .map(|c| {
+                let latido = |h: f64| {
+                    let paso = std::f64::consts::TAU * bpm * h / 60.0 / por_segundo;
+                    let (mut re, mut im) = (0.0, 0.0);
+                    for (i, v) in c.iter().enumerate() {
+                        let (s, co) = (paso * i as f64).sin_cos();
+                        re += v * co;
+                        im += v * s;
+                    }
+                    re.hypot(im)
+                };
+                latido(1.0) + latido(2.0) + latido(4.0)
+            })
+            .sum()
+    };
+    let mut centro = cerca;
+    for (segundos, ancho) in [(12.0, 0.025), (40.0, 0.006)] {
+        let largo = ((segundos * por_segundo) as usize).min(n);
+        let paso = ancho / 12.0;
+        let v: Vec<f64> = (-12..=12).map(|k| fuerza(centro * (1.0 + k as f64 * paso), largo)).collect();
+        let i = (0..v.len()).max_by(|&a, &b| v[a].total_cmp(&v[b])).unwrap_or(12);
+        let mut d = 0.0;
+        if i > 0 && i + 1 < v.len() {
+            let c = v[i - 1] - 2.0 * v[i] + v[i + 1];
+            if c < 0.0 {
+                d = 0.5 * (v[i - 1] - v[i + 1]) / c;
+            }
+        }
+        centro *= 1.0 + (i as f64 - 12.0 + d) * paso;
+    }
+    centro
+}
