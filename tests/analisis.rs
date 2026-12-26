@@ -113,3 +113,29 @@ fn la_basura_no_lo_tira() {
         assert!(a.bpm.map_or(true, |b| (45.0..=230.0).contains(&b.valor)), "{vuelta}: {a:?}");
     }
 }
+
+#[test]
+fn da_la_segunda_opcion_del_bpm() {
+    let t = Tonalidad { tonica: 9, menor: true };
+    // Rápida y lenta: elija la que elija, la otra es el doble o la mitad
+    for bpm in [66.0, 84.0, 128.0, 172.0] {
+        let a = analizar(&cancion(22_050, 30.0, bpm, t, 0.0), 22_050);
+        let (b, o) = (a.bpm.unwrap().valor, a.otro_bpm.unwrap());
+        assert!([b, o.valor].iter().any(|v| (v / bpm - 1.0).abs() < 0.003), "{bpm}: {a:?}");
+        assert!((o.valor / b - 1.0).abs() > 0.3 && (0.0..=1.0).contains(&o.confianza_en_el_elegido), "{bpm}: {a:?}");
+    }
+}
+
+#[test]
+fn la_confianza_en_la_cuenta_va_aparte_de_la_del_ritmo() {
+    let t = Tonalidad { tonica: 9, menor: true };
+    // A 172, una canción se puede contar también a 86. El ritmo está igual de marcado en las dos
+    let (dudosa, clara) = (
+        analizar(&cancion(22_050, 30.0, 172.0, t, 0.0), 22_050),
+        analizar(&cancion(22_050, 30.0, 120.0, t, 0.0), 22_050),
+    );
+    println!("{dudosa:?}\n{clara:?}");
+    assert!(dudosa.bpm.unwrap().confianza > 0.7 && clara.bpm.unwrap().confianza > 0.7);
+    let de = |a: &Analisis| a.otro_bpm.unwrap().confianza_en_el_elegido;
+    assert!(de(&dudosa) + 0.1 < de(&clara), "{dudosa:?} {clara:?}");
+}

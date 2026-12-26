@@ -38,6 +38,11 @@ modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código par
    canciones suyas (README); falta que las oiga (`cuiclatl --golpes`).
    Se probó elegir entre el golpe y el contratiempo con una regresión sobre lo que suena en cada cuarto de golpe: no mejoró. Tampoco dice cuál
    abre el compás.
-3. Decidir el doble o la mitad en lo rápido. Se probó premiar que la caja suene cada dos pulsos, y empeoró.
+3. Decidir el doble o la mitad. Se probó premiar que la caja suene cada dos pulsos, y empeoró. También elegir con la regresión de `otro_bpm`: en
+   «prueba» subía de 90 a 92 %, pero en «ajuste» bajaba de 91 a 90 %, y se dejó la elección de antes. Esa regresión se hizo con guiones que no
+   están aquí: las 720 de «ajuste», 60 lentas (50 a 76 BPM) y 40 en compás de tres.
+   **Tonalidad del inicio y del final**, medida y no puesta: en 120 generadas que suben uno o dos semitonos a la mitad, los primeros y los últimos
+   30 s dan la buena en 82 y 75 %, y la canción entera da una que no es ninguna de las dos en 55 %. Pero en 23 canciones de verdad, los primeros
+   30 s coinciden con la entera en 14, y no se sabe cuál tiene razón. Se puede hacer ya, analizando esos trozos.
 4. El programa no lee Opus, APE, WavPack, DSD ni los formatos de Nepantla Codecs.
 5. No se ha probado en un teléfono.

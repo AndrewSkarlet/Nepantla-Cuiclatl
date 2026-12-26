@@ -7,7 +7,7 @@ Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
 
-Estado: 0.3.0, en desarrollo. Se está conectando a Nepantla, en una rama.
+Estado: 0.4.0, en desarrollo. Nepantla usa la 0.3.0; la 0.4.0 está en una rama.
 
 ## El programa
 
@@ -21,9 +21,11 @@ target/release/cuiclatl --comparar "Carpeta de música"
 GitHub también lo compila para Windows y Linux en cada push: está en los artefactos de la ejecución.
 
 ```
-   BPM conf.  Tonalidad                 conf.  Canción
-  98.8    88  Do menor               5A    84  c1.mp3   [etiqueta: 98 BPM, Cm]
+   BPM conf. u otro cuenta  Tonalidad                 conf.  Canción
+  98.8    88  197.5     89  Do menor               5A    84  c1.mp3   [etiqueta: 98 BPM, Cm]
 ```
+
+«u otro» es el BPM que sigue si se contó mal: el doble, la mitad, o tres por cada dos. «cuenta» dice qué tan seguro es que no.
 
 «5A» es su lugar en la rueda Camelot: las canciones con el mismo número, o con el de al lado, suelen sonar bien juntas. `--comparar`
 cuenta cuántas coinciden con sus etiquetas; `--csv` sirve para una hoja de cálculo, y `--entera` analiza toda la canción y no solo los 2
@@ -36,6 +38,8 @@ let a = nepantla_cuiclatl::analizar(&muestras_mono, 44_100);
 ```
 
 O por partes, sin guardar la canción: `Analizador::nuevo`, `agregar` y `terminar`. Lo que no se sabe es `None`.
+
+`a.bpm` trae qué tan marcado está el ritmo, y `a.otro_bpm`, la segunda opción y qué tan seguro es que el elegido sea el bueno.
 
 ### Los golpes, para juntar dos canciones (experimento)
 
@@ -76,11 +80,24 @@ generador en las dos partes, y eso favorece a Cuiclatl.
 |---|---|---|
 | BPM correcto (±4 %) | **90 %** | 79 % |
 | BPM correcto, o su doble, mitad, triple o tercio | **99 %** | 94 % |
+| BPM correcto, o el de `otro_bpm` | **239 de 240** | No lo da |
 | Tonalidad exacta | **83 %** | 75 % |
 | Tiempo para 2 minutos de audio, en la PC | 0,4 s | 2,2 s |
 | Memoria de ese proceso | 34 MB | 278 MB |
 
 A `stratum-dsp` se le dobla lo que da menos de 70 BPM, como hace Nepantla. Con música de verdad se espera menos en los dos.
+
+**La confianza en la cuenta**, con las mismas 240. Va aparte de la del ritmo, que es alta también cuando cuenta el doble o la mitad:
+
+| Dice | Canciones | El BPM elegido era el bueno |
+|---|---|---|
+| Menos de 0,6 | 23 | 57 % |
+| De 0,6 a 0,8 | 53 | 85 % |
+| 0,8 o más | 164 | 97 % |
+
+**En las lentas no sirve.** Con 60 de pop, rock y hip hop a entre 50 y 76 BPM contó el doble en 56, y en 28 de ellas con confianza de 0,8 o más. El
+bueno era el otro en casi todas. En 40 en compás de tres acertó 32, y en otras 5 era el otro. Con las 89 canciones de Andrew no cambia el BPM elegido:
+se comprobó con 24, y falta saber cuántas veces el otro es el bueno.
 
 - **La confianza de la tonalidad** sirve: con 60 o más (dos de cada tres canciones) acertó el 95 %.
 - **La del BPM** dice qué tan marcado está el ritmo, y no si contó el doble o la mitad. Con menos de 30, casi no se nota ninguno.
@@ -107,14 +124,15 @@ sirvieron para ajustar la confianza; las otras once, no:
 
 ### Lo que falla
 
-- El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87.
+- El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87. Y al doble en las baladas: una de 60 suele salir de 120.
 - La tonalidad relativa, que tiene las mismas notas: La menor en lugar de Do mayor.
 - Si la canción cambia de tempo o de tonalidad, da un solo valor. Los golpes, entonces, solo sirven en una parte, y la confianza baja.
 
 ## Cómo funciona
 
 **BPM.** Se mide cuándo empieza cada sonido en cinco bandas, del bombo a los platillos. Después se busca cada cuánto se repite eso a 1, 2, 3
-y 4 pulsos, prefiriendo lo cercano a 125, y se afina el valor con la canción entera.
+y 4 pulsos, prefiriendo lo cercano a 125, y se afina el valor con la canción entera. La segunda opción es, entre el doble, la mitad y tres por
+cada dos o al revés, la que mejor se repite.
 
 **Tonalidad.** Se buscan las notas que suenan, se corrige la afinación si no es La = 440 Hz, y se compara cuánto suena cada una, y cuánto en
 el bajo, con lo que se espera en las 24 tonalidades. Esos pesos están medidos (`herramientas/ajustar.py`).

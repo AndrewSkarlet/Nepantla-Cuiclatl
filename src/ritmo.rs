@@ -21,6 +21,24 @@ const ANCHO: f64 = 0.9;
 /// 0,08 ya acertaba: medido con 16 canciones con etiqueta. El ruido queda por debajo de 0,04 (tests/ruido.rs)
 const MEDIA: f64 = 0.1;
 
+/// Con qué se puede confundir: cuántas veces el BPM elegido, y cuánto se le resta por raro
+const OTROS: [(f64, f64); 4] = [(2.0, 0.0), (0.5, 0.0), (1.5, 0.92), (2.0 / 3.0, 0.92)];
+/// Hasta dónde puede llegar el otro. Un poco más allá que el elegido, que viene sin afinar
+const OTRO_BPM: std::ops::RangeInclusive<f64> = 48.0..=225.0;
+/// Lo que cuenta repetirse más que el elegido, y estar lejos de `CENTRO` (el cuadrado de las octavas, y las octavas). Son
+/// **medidos**, como `OTROS`: una regresión con las 720 canciones de «ajuste» y 100 lentas o en compás de tres
+const PESA_REPETIRSE: f64 = 7.95;
+const PESA_LEJOS: (f64, f64) = (-2.51, 0.42);
+
+/// Lo que se encontró
+pub(crate) struct Hallado {
+    pub(crate) bpm: f64,
+    /// Qué tan marcado está el ritmo, de 0 a 1
+    pub(crate) marcado: f64,
+    /// El otro BPM que mejor encaja, y qué tan probable es que el bueno sea `bpm` y no algún otro
+    pub(crate) otro: Option<(f64, f64)>,
+}
+
 pub(crate) struct Pulso {
     fft: Fft,
     n: usize,
@@ -107,8 +125,7 @@ impl Pulso {
             .collect()
     }
 
-    /// BPM y confianza, de 0 a 1
-    pub(crate) fn terminar(self) -> Option<(f64, f64)> {
+    pub(crate) fn terminar(self) -> Option<Hallado> {
         let n = self.golpes.len();
         if n < 2 * self.por_segundo as usize {
             return None;
@@ -137,18 +154,44 @@ impl Pulso {
         };
         // El máximo cerca, porque nadie toca exacto
         let cerca = |d: f64| (-2..=2).map(|k| en((d + k as f64 * 0.5).max(0.0))).fold(f64::MIN, f64::max);
+        // Cuánto se repite a los pulsos de ese tempo
+        let repite = |bpm: f64| -> f64 {
+            let t = 60.0 / bpm * self.por_segundo;
+            PESOS.iter().map(|(k, p)| p * cerca(t * k)).sum()
+        };
         let mut mejor = (f64::MIN, 0.0);
         let mut bpm = BPM_MIN;
         while bpm <= BPM_MAX {
-            let t = 60.0 / bpm * self.por_segundo;
-            let s = PESOS.iter().map(|(k, p)| p * cerca(t * k)).sum::<f64>();
-            let s = s * (-0.5 * ((bpm / CENTRO).log2() / ANCHO).powi(2)).exp();
+            let s = repite(bpm) * (-0.5 * ((bpm / CENTRO).log2() / ANCHO).powi(2)).exp();
             if s > mejor.0 {
                 mejor = (s, bpm);
             }
             bpm *= 1.005;
         }
-        (mejor.0 > 0.0).then(|| (afinar(&curvas, self.por_segundo, mejor.1), mejor.0 / (mejor.0 + MEDIA)))
+        if mejor.0 <= 0.0 {
+            return None;
+        }
+        let elegido = mejor.1;
+        // El elegido viene en pasos de 0,5 %: el máximo de alrededor
+        let maximo = |bpm: f64| (-4..=4).map(|k| repite(bpm * 1.005f64.powi(k))).fold(1e-3, f64::max);
+        let base = maximo(elegido);
+        let encaja = |veces: f64| {
+            let octavas = (elegido * veces / CENTRO).log2();
+            PESA_REPETIRSE * (maximo(elegido * veces) / base).max(0.05).ln()
+                + PESA_LEJOS.0 * octavas * octavas
+                + PESA_LEJOS.1 * octavas
+        };
+        let suyo = encaja(1.0);
+        // Cuántas veces más probable es cada uno que el elegido
+        let otros: Vec<(f64, f64)> = OTROS
+            .iter()
+            .filter(|(veces, _)| OTRO_BPM.contains(&(elegido * veces)))
+            .map(|(veces, raro)| (*veces, (encaja(*veces) - raro - suyo).exp()))
+            .collect();
+        let bpm = afinar(&curvas, self.por_segundo, elegido);
+        let seguro = 1.0 / (1.0 + otros.iter().map(|o| o.1).sum::<f64>());
+        let otro = otros.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|o| (bpm * o.0, seguro));
+        Some(Hallado { bpm, marcado: mejor.0 / (mejor.0 + MEDIA), otro })
     }
 }
 
