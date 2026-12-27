@@ -22,7 +22,7 @@ checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
 
 [[package]]
 name = "cuiclatl"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "nepantla-cuiclatl",
  "symphonia",
@@ -48,7 +48,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "nepantla-cuiclatl"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "num-complex"

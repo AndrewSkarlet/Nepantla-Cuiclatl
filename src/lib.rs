@@ -33,11 +33,24 @@ pub struct Dato<T> {
     pub confianza: f64,
 }
 
+/// Con qué se pudo confundir el BPM
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OtroBpm {
+    /// El BPM que sigue, después del elegido. Si el elegido está mal, suele ser este
+    pub valor: f64,
+    /// De 0 a 1, qué tan seguro es que el elegido sea el bueno, y ningún otro: cuántas veces acertó con canciones
+    /// parecidas. En las lentas se pasa de confiado, porque una balada a 60 se parece mucho a una canción a 120
+    pub confianza_en_el_elegido: f64,
+}
+
 /// Lo que se encontró. `None` = no se sabe
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Analisis {
-    /// Pulsos por minuto, de 50 a 220. Puede ser el doble o la mitad de lo que contaría una persona
+    /// Pulsos por minuto, de 50 a 220. Puede ser el doble o la mitad de lo que contaría una persona: eso lo dice `otro_bpm`.
+    /// La confianza dice qué tan marcado está el ritmo
     pub bpm: Option<Dato<f64>>,
+    /// La segunda opción: el doble, la mitad, o tres por cada dos
+    pub otro_bpm: Option<OtroBpm>,
     /// Tonalidad de la canción entera: si cambia a la mitad, la que más suena
     pub tonalidad: Option<Dato<Tonalidad>>,
     /// Afinación, en centésimas de semitono respecto a La = 440 Hz, de -50 a 50
@@ -81,8 +94,10 @@ impl Analizador {
             return Analisis::default();
         }
         let tonalidad = self.oido.terminar();
+        let ritmo = self.pulso.terminar();
         Analisis {
-            bpm: self.pulso.terminar().map(|(valor, confianza)| Dato { valor, confianza }),
+            bpm: ritmo.as_ref().map(|r| Dato { valor: r.bpm, confianza: r.marcado }),
+            otro_bpm: ritmo.and_then(|r| r.otro).map(|o| OtroBpm { valor: o.0, confianza_en_el_elegido: o.1 }),
             tonalidad: tonalidad.map(|(valor, confianza, _)| Dato { valor, confianza }),
             afinacion: tonalidad.map(|t| t.2),
         }

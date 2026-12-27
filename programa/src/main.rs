@@ -27,7 +27,8 @@ Dice el BPM y la tonalidad de tus canciones. No cambia los archivos ni usa inter
   --golpes     Escribe en esta carpeta una copia en WAV de cada canción, con un clic donde cree que cae cada golpe, para
                oír si acierta, y dice cuándo entra el ritmo. Sirve si el tempo es constante
 
-La confianza va de 0 a 100. Con menos de 60, la tonalidad es dudosa.";
+La confianza va de 0 a 100. Con menos de 60, la tonalidad es dudosa. La del BPM dice qué tan marcado está el ritmo; la de la
+cuenta, si contó bien. Si no, el BPM bueno suele ser el otro: el doble, la mitad, o tres por cada dos.";
 
 const EXTENSIONES: [&str; 17] = [
     "aac", "adts", "aif", "aiff", "caf", "flac", "m4a", "m4b", "mka", "mkv", "mp1", "mp2", "mp3", "mp4", "oga", "ogg",
@@ -83,9 +84,12 @@ fn main() -> ExitCode {
     }
 
     if csv {
-        println!("archivo,bpm,confianza_bpm,tonalidad,camelot,confianza_tonalidad,afinacion,bpm_etiqueta,tonalidad_etiqueta,error");
+        println!("archivo,bpm,confianza_bpm,otro_bpm,confianza_cuenta,tonalidad,camelot,confianza_tonalidad,afinacion,bpm_etiqueta,tonalidad_etiqueta,error");
     } else {
-        println!("{:>6} {:>5}  {:<20} {:>4} {:>5}  Canción", "BPM", "conf.", "Tonalidad", "", "conf.");
+        println!(
+            "{:>6} {:>5} {:>6} {:>6}  {:<20} {:>4} {:>5}  Canción",
+            "BPM", "conf.", "u otro", "cuenta", "Tonalidad", "", "conf."
+        );
     }
     let mut cuenta = Cuenta::default();
     let siguiente = AtomicUsize::new(0);
@@ -313,13 +317,17 @@ fn linea(a: &Path, r: &Result<Cancion, String>, comparar: bool) -> String {
     let nombre = a.file_name().unwrap_or(a.as_os_str()).to_string_lossy();
     let c = match r {
         Ok(c) => c,
-        Err(e) => return format!("{:>6} {:>5}  {:<20} {:>4} {:>5}  {nombre}: {e}", "-", "", "-", "", ""),
+        Err(e) => {
+            return format!("{:>6} {:>5} {:>6} {:>6}  {:<20} {:>4} {:>5}  {nombre}: {e}", "-", "", "", "", "-", "", "")
+        }
     };
-    let (b, t) = (c.analisis.bpm, c.analisis.tonalidad);
+    let (b, t, otro) = (c.analisis.bpm, c.analisis.tonalidad, c.analisis.otro_bpm);
     let mut l = format!(
-        "{:>6} {:>5}  {:<20} {:>4} {:>5}  {nombre}",
+        "{:>6} {:>5} {:>6} {:>6}  {:<20} {:>4} {:>5}  {nombre}",
         b.map_or("-".into(), |b| format!("{:.1}", b.valor)),
         cien(b),
+        otro.map_or(String::new(), |x| format!("{:.1}", x.valor)),
+        otro.map_or(String::new(), |x| format!("{:.0}", x.confianza_en_el_elegido * 100.0)),
         t.map_or("-".into(), |t| t.valor.en_palabras()),
         t.map_or(String::new(), |t| t.valor.camelot()),
         cien(t),
@@ -344,6 +352,8 @@ fn linea_csv(a: &Path, r: &Result<Cancion, String>) -> String {
         entre(&a.to_string_lossy()),
         o(b.map(|b| format!("{:.2}", b.valor))),
         cien(b),
+        o(c.analisis.otro_bpm.map(|x| format!("{:.2}", x.valor))),
+        o(c.analisis.otro_bpm.map(|x| format!("{:.0}", x.confianza_en_el_elegido * 100.0))),
         o(t.map(|t| t.valor.nombre())),
         o(t.map(|t| t.valor.camelot())),
         cien(t),
