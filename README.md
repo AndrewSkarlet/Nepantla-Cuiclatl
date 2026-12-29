@@ -1,13 +1,14 @@
 # Nepantla Cuiclatl
 
-Dice el **BPM** y la **tonalidad** de una canción. Es parte de [Nepantla](https://github.com/AndrewSkarlet/Nepantla).
+Dice el **BPM** y la **tonalidad** de una canción, y revisa su **calidad**: hasta dónde llegan los agudos y si parece venir de un archivo
+comprimido. Es parte de [Nepantla](https://github.com/AndrewSkarlet/Nepantla).
 
 - **La biblioteca** (`src/`): Rust puro, sin dependencias y sin `unsafe`. Recibe el audio ya decodificado y devuelve el resultado. No sabe
   de archivos ni de pantallas, así que sirve para una app o dentro del motor.
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
 
-Estado: 0.4.0, en desarrollo. Nepantla usa la 0.3.0; la 0.4.0 está en una rama.
+Estado: 0.5.0, en desarrollo. Nepantla usa la 0.4.0; la 0.5.0 está en una rama.
 
 ## El programa
 
@@ -55,6 +56,23 @@ g.valor.entra;   // segundo en que entra el ritmo
 - **Sirve si el tempo es constante.** Con confianza menor de 0,6, no se debe alinear solo.
 - **Antes de `entra`, los golpes son solo la cuenta hacia atrás.** Ahí la canción puede no tener ritmo, o llevar otro.
 - **No sabe cuál golpe abre el compás**, y a veces los pone todos medio golpe tarde. Hay que dejar correrlos medio golpe, y de uno en uno.
+
+### La calidad (0.5.0)
+
+```rust
+let mut b = nepantla_cuiclatl::BuscaCalidad::nuevo(44_100, 2, true); // true = buscar también las marcas de compresión
+b.agregar(&muestras_intercaladas);
+let c = b.terminar()?;
+c.tonos;    // 32 barras, del grave al agudo, en dB
+c.momentos; // graves, voces y agudos a lo largo de la canción
+c.llega;    // lo más agudo que suena, en Hz
+c.corte;    // dónde se acaban de golpe los agudos, si pasa
+c.marcas;   // SinBuscar, Ninguna, o De(Mp3 | Aac | Vorbis)
+```
+
+- **Un corte solo no prueba nada**: también lo tienen grabaciones viejas y muchos conversores. Las marcas dicen mucho más.
+- **`Ninguna` tampoco asegura nada**: a más de 256 kbps se escapan varias, y Opus no deja marcas.
+- Las marcas se buscan hasta 48 kHz, y no en una canción de otra frecuencia que se convirtió: la conversión las borra.
 
 ## Qué tan bien va
 
@@ -122,6 +140,23 @@ sirvieron para ajustar la confianza; las otras once, no:
   buena. En las otras dos la rejilla parece bien, y la confianza salió corta.
 - Falta que alguien las oiga con los clics.
 
+### La calidad
+
+Con 60 canciones generadas sin comprimir y 12 copias de cada una (28 de diciembre de 2026), hechas con ffmpeg, cortadas del principio y vueltas a
+pasar a 16 bits. Falta probarla con música de verdad:
+
+| | Con marcas |
+|---|---|
+| **Sin comprimir** | **0 de 60** |
+| MP3 a 128, 192 y 256 kbps | 180 de 180 |
+| MP3 V0 y a 320 kbps | 58 y 47 de 60 |
+| AAC a 128, 256 y 320 kbps | 60, 59 y 38 de 60 |
+| Vorbis q3, q6 y q9 | 60, 60 y 52 de 60 |
+| Opus a 128 kbps | 0 de 60: no se puede |
+
+De las 614 encontradas, 2 en AAC salieron como Vorbis. Cuatro de las 60 sin comprimir tienen un corte seco, y ninguna viene de un archivo
+comprimido: por eso el corte solo no basta. Tarda más o menos un segundo por canción en la PC.
+
 ### Lo que falla
 
 - El BPM a la mitad en lo muy rápido: un drum and bass de 174 puede salir de 87. Y al doble en las baladas: una de 60 suele salir de 120.
@@ -141,9 +176,13 @@ el bajo, con lo que se espera en las 24 tonalidades. Esos pesos están medidos (
 la que cae sobre más ataques en toda la canción. La confianza sale de en cuántas partes con ritmo
 coincide: una entrada o un puente tranquilos no cuentan. El ritmo entra en el primer golpe que suena como los demás y al que le siguen otros.
 
+**Calidad.** El espectro sale de la canción entera. Para las marcas se repite la transformada de cada códec desde todos los comienzos posibles, en
+24 trozos: si el audio pasó por él, en uno de esos comienzos muchos valores quedan casi en cero, y siempre en el mismo. En lo que no se comprimió
+gana uno al azar. Solo se dice que hay marcas si las partes de la canción coinciden.
+
 ## Repetir las medidas
 
-`herramientas/generar.py` hace las canciones, `medir.py` y `medir_golpes.py` comparan, y `ajustar.py` calcula los pesos. Cada una dice cómo se usa.
+`herramientas/generar.py` hace las canciones, `medir.py`, `medir_golpes.py` y `medir_calidad.py` comparan, y `ajustar.py` calcula los pesos. Cada una dice cómo se usa.
 
 ## Licencia
 

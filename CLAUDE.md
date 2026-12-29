@@ -28,6 +28,10 @@ Escrito desde cero, sin abrir el código de otros detectores. `stratum-dsp` solo
 autocorrelación de los ataques, y comparar las notas con un perfil por tonalidad. Los pesos salen de `herramientas/ajustar.py`. Lo escribió un
 modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código parecido.
 
+**Calidad (0.5.0):** las transformadas, desde las fórmulas de las normas (ISO 11172-3, ISO 14496-3 y Vorbis I). La ventana del banco de filtros de MP3 está medida
+con ffmpeg como programa aparte (`herramientas/ventana_mp3.py`), no copiada. La idea de buscar en qué comienzo quedan más ceros es conocida en
+los estudios sobre audio comprimido dos veces. No se abrió código.
+
 ## Pendientes
 
 1. Medir más con música de verdad: hasta ahora, 16 canciones con BPM y 8 con tonalidad (README). Para buscar la publicada sirven Hooktheory y
@@ -46,3 +50,5 @@ modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código par
    30 s coinciden con la entera en 14, y no se sabe cuál tiene razón. Se puede hacer ya, analizando esos trozos.
 4. El programa no lee Opus, APE, WavPack, DSD ni los formatos de Nepantla Codecs.
 5. No se ha probado en un teléfono.
+6. **Calidad**: probarla con música de verdad sin comprimir. Andrew la pidió el 28 de diciembre de 2026, y lo principal es no acusar a una buena: si se
+   cambia un umbral de `src/marcas.rs`, se repite `herramientas/medir_calidad.py` y «Sin comprimir» tiene que seguir en 0.
