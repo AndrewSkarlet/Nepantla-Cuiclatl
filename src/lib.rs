@@ -1,6 +1,6 @@
-//! BPM y tonalidad de una canción, en Rust puro y sin dependencias.
+//! BPM, tonalidad y calidad de una canción, en Rust puro y sin dependencias.
 //!
-//! Recibe el audio ya decodificado, en mono, y no sabe nada de archivos ni de pantallas:
+//! Recibe el audio ya decodificado y no sabe nada de archivos ni de pantallas:
 //!
 //! ```
 //! # let muestras = vec![0.0f32; 44_100];
@@ -12,11 +12,15 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod calidad;
 mod fft;
+mod marcas;
 mod rejilla;
 mod ritmo;
 mod tonalidad;
 
+pub use calidad::{BuscaCalidad, Calidad, Marcas, CORTE_MAXIMO, MOMENTOS, TONOS};
+pub use marcas::Codec;
 pub use tonalidad::Tonalidad;
 
 /// Con menos segundos no se busca el BPM ni la tonalidad
