@@ -52,3 +52,5 @@ los estudios sobre audio comprimido dos veces. No se abrió código.
 5. No se ha probado en un teléfono.
 6. **Calidad**: probarla con música de verdad sin comprimir. Andrew la pidió el 28 de diciembre de 2026, y lo principal es no acusar a una buena: si se
    cambia un umbral de `src/marcas.rs`, se repite `herramientas/medir_calidad.py` y «Sin comprimir» tiene que seguir en 0.
+7. **NDR y NPR** (idea de Andrew, 31 de diciembre de 2026): devolverle la dinámica a la música aplastada en el mastering. También el PAR por partes, que
+   Andrew pidió apuntar. Es solo un plan, sin aprobar: `docs/PLAN-restauracion.md`.
