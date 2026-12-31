@@ -25,6 +25,7 @@ name = "cuiclatl"
 version = "0.5.0"
 dependencies = [
  "nepantla-cuiclatl",
+ "nepantla-restauracion",
  "symphonia",
 ]
 
@@ -49,6 +50,10 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "nepantla-cuiclatl"
 version = "0.5.0"
+
+[[package]]
+name = "nepantla-restauracion"
+version = "0.1.0"
 
 [[package]]
 name = "num-complex"

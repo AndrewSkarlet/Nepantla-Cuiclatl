@@ -1,6 +1,9 @@
 # Plan: NDR y NPR, para la música aplastada en el mastering
 
-Idea de Andrew, 31 de diciembre de 2026. **Es una propuesta: no hay nada programado ni medido.** Los umbrales son metas puestas a mano.
+Idea de Andrew, 31 de diciembre de 2026. Los umbrales son metas puestas a mano.
+
+**Cómo va:** están las etapas 0, 1 y 2, en `restauracion/`. La 2 llegó a la meta con limitadores conocidos y, de los ajenos, solo con uno; falta que Andrew la
+oiga. Una curva hecha a mano no se intentó: la regresión y las redes sin memoria se quedaron cortas, y se usó una red pequeña desde ahora.
 
 | | Qué busca | Cómo se sabe si sirve |
 |---|---|---|
@@ -63,9 +66,9 @@ Pide miles de canciones para entrenar y pesa más en un teléfono. No se abre su
 
 ## Lo que decide Andrew
 
-1. Si va aquí en una biblioteca aparte, como se propone, o en un repositorio nuevo.
-2. Con qué se empieza. Se propone 0, 1 y 2: sin el banco de pruebas no hay forma de saber si NDR acerca o aleja.
-3. Con qué música suya probar. Sirve mucho un disco del que tenga la edición vieja y la remasterizada. Se queda en su PC: aquí no se sube.
+1. Si le gusta cómo suena el NDR, y con qué cantidad.
+2. Si se lleva a Nepantla, o si antes se mejora.
+3. Cómo se junta con Cuiclatl, donde caben el PAR y «al tope».
 
 ## Referencias
 

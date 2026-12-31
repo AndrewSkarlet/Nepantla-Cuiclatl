@@ -17,6 +17,7 @@ BPM y tonalidad para [Nepantla](https://github.com/AndrewSkarlet/Nepantla). Qué
 export RUSTFLAGS='-D warnings' RUSTDOCFLAGS='-D warnings'
 cargo +1.100 fmt --check && cargo +1.100 clippy --all-targets && cargo +1.100 test && cargo +1.100 doc --no-deps && cargo +1.80 build
 cd programa && cargo +1.100 fmt --check -- --config-path .. && cargo +1.100 clippy --locked
+cd ../restauracion && cargo +1.100 fmt --check -- --config-path .. && cargo +1.100 clippy --all-targets && cargo +1.100 test && cargo +1.100 doc --no-deps && cargo +1.80 build
 ```
 
 Si cambia algo del análisis, se vuelve a medir con `herramientas/medir.py` y se actualiza la tabla del README. **La parte «prueba» no se usa
@@ -31,6 +32,9 @@ modelo de IA, y no puede asegurar que en su entrenamiento no hubiera código par
 **Calidad (0.5.0):** las transformadas, desde las fórmulas de las normas (ISO 11172-3, ISO 14496-3 y Vorbis I). La ventana del banco de filtros de MP3 está medida
 con ffmpeg como programa aparte (`herramientas/ventana_mp3.py`), no copiada. La idea de buscar en qué comienzo quedan más ceros es conocida en
 los estudios sobre audio comprimido dos veces. No se abrió código.
+
+**NDR (`restauracion/`):** la red se entrenó aquí, con canciones generadas y limitadores nuestros (`herramientas/ajustar_ndr.py`). La sonoridad sale
+de los coeficientes de la norma ITU-R BS.1770. ffmpeg solo se ejecutó, para aplastar las de «prueba». No se abrió el código de otros.
 
 ## Pendientes
 
@@ -53,4 +57,7 @@ los estudios sobre audio comprimido dos veces. No se abrió código.
 6. **Calidad**: probarla con música de verdad sin comprimir. Andrew la pidió el 28 de diciembre de 2026, y lo principal es no acusar a una buena: si se
    cambia un umbral de `src/marcas.rs`, se repite `herramientas/medir_calidad.py` y «Sin comprimir» tiene que seguir en 0.
 7. **NDR y NPR** (idea de Andrew, 31 de diciembre de 2026): devolverle la dinámica a la música aplastada en el mastering. También el PAR por partes, que
-   Andrew pidió apuntar. Es solo un plan, sin aprobar: `docs/PLAN-restauracion.md`.
+   Andrew pidió apuntar. Plan: `docs/PLAN-restauracion.md`. Andrew pidió probarlo como módulo para Nepantla, y ver después cómo se junta con Cuiclatl.
+   Están el banco, el PAR y un NDR sencillo, en `restauracion/` (ahí, lo medido). **Falta que Andrew lo oiga** con su música (`ndr`) antes de
+   llevarlo a Nepantla o de empezar NPR. Para mejorarlo: enseñarle más clases de limitadores; con los ajenos rinde menos. Se probaron una regresión
+   lineal y redes que miran cada tramo con sus vecinos: se quedan cerca de 20 %, contra más de 30 % de la que ve la secuencia.

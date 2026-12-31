@@ -27,6 +27,13 @@ jobs:
         working-directory: programa
       - run: cargo +1.100 clippy --locked
         working-directory: programa
+      - run: |
+          cargo +1.100 fmt --check -- --config-path ..
+          cargo +1.100 clippy --all-targets
+          cargo +1.100 test
+          cargo +1.100 doc --no-deps
+          cargo +1.80 build
+        working-directory: restauracion
 
   # El programa listo para usar, en los artefactos de cada ejecución
   programa:
@@ -45,4 +52,6 @@ jobs:
           path: |
             programa/target/release/cuiclatl
             programa/target/release/cuiclatl.exe
+            programa/target/release/ndr
+            programa/target/release/ndr.exe
           if-no-files-found: error

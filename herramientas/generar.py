@@ -1,6 +1,8 @@
 """Genera canciones de tempo y tonalidad conocidos: corales de Bach, bailes tradicionales y pop inventado.
 
-    python generar.py <carpeta> <ajuste|prueba> <desde> <hasta>
+    python generar.py <carpeta> <ajuste|prueba> <desde> <hasta> [limpia]
+
+Con «limpia» son las mismas canciones, en estéreo, en flotante y sin saturar: las pide `restauracion/`, que necesita el antes.
 
 Los de «prueba» usan otras partituras y otros instrumentos que los de «ajuste». Pide fluidsynth con los bancos FluidR3 y
 TimGM6mb (paquetes fluid-soundfont-gm y timgm6mb-soundfont), y numpy, soundfile, mido y music21. Las partituras son las
@@ -19,6 +21,7 @@ P = os.path.dirname(music21.__file__) + "/corpus"
 SF = {"ajuste": "/usr/share/sounds/sf2/FluidR3_GM.sf2", "prueba": "/usr/share/sounds/sf2/TimGM6mb.sf2"}
 N = "C Db D Eb E F F# G Ab A Bb B".split()
 DUR = 45
+LIMPIA = sys.argv[5:] == ["limpia"]
 # batería: (nota, posiciones en semicorcheas), compás de 16 o 12
 D = {
     "casa": (16, {36: [0, 4, 8, 12], 42: [2, 6, 10, 14], 39: [4, 12]}, (115, 135)),
@@ -308,18 +311,21 @@ def song(a):
     mf.save(m)
     wv = f"{sp}/{i:04}.wav"
     subprocess.run(
-        ["fluidsynth", "-niq", "-g", ".6", "-r", "44100", "-F", os.path.abspath(wv) + ".tmp.wav", SF[sp], m],
+        ["fluidsynth", "-niq", *(["-g", ".2", "-O", "float"] if LIMPIA else ["-g", ".6"]), "-r", "44100", "-F", os.path.abspath(wv) + ".tmp.wav", SF[sp], m],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     x, _ = sf.read(wv + ".tmp.wav", dtype="float32")
     os.remove(wv + ".tmp.wav")
-    x = x.mean(1)[: DUR * 44100]
+    x = (x if LIMPIA else x.mean(1))[: DUR * 44100]
     x /= max(1e-6, abs(x).max())
-    g = r.choice([1, 1, 2, 4])
-    x = np.tanh(x * g) * 0.9
-    sf.write(wv, x, 44100, subtype="PCM_16")
+    if LIMPIA:
+        sf.write(wv, x * 0.5, 44100, subtype="FLOAT")
+    else:
+        g = r.choice([1, 1, 2, 4])
+        x = np.tanh(x * g) * 0.9
+        sf.write(wv, x, 44100, subtype="PCM_16")
     os.remove(m)
     return [
         wv,

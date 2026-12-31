@@ -7,6 +7,7 @@ comprimido. Es parte de [Nepantla](https://github.com/AndrewSkarlet/Nepantla).
   de archivos ni de pantallas, así que sirve para una app o dentro del motor.
 - **El programa** (`programa/`): para la PC, en una terminal. Lee MP3, FLAC, M4A (AAC y ALAC), Ogg Vorbis, WAV, AIFF, CAF y MKA. No cambia
   los archivos ni usa internet.
+- **La restauración** (`restauracion/`): un **experimento** aparte, para devolverle la dinámica a la música muy comprimida. Tiene su propio README.
 
 Estado: 0.5.0, en desarrollo. Nepantla usa la 0.4.0; la 0.5.0 está en una rama.
 

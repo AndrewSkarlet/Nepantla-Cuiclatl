@@ -5,9 +5,12 @@ version = "0.5.0"
 edition = "2021"
 description = "Dice el BPM y la tonalidad de una canción o de una carpeta"
 publish = false
+default-run = "cuiclatl"
 
 [dependencies]
 nepantla-cuiclatl = { path = ".." }
+# Solo para el programa `ndr`
+nepantla-restauracion = { path = "../restauracion" }
 # Lee los archivos. MPL-2.0, y la misma que usa Nepantla
 symphonia = { version = "=0.6.1", features = ["all"] }
 

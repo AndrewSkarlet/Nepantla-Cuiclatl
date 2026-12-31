@@ -1,0 +1,15 @@
+# Aparte de Cuiclatl: él solo mide, y al cambiar su versión Nepantla vuelve a analizar toda la música. Esto cambia el sonido
+[package]
+name = "nepantla-restauracion"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Experimento: devolver la dinámica a la música aplastada en el mastering, en Rust puro y sin dependencias"
+repository = "https://github.com/AndrewSkarlet/Nepantla-Cuiclatl"
+# Sin licencia todavía: la decide Andrew. Hasta entonces no se publica
+publish = false
+
+[profile.test]
+opt-level = 2
+
+[workspace]
